@@ -105,7 +105,11 @@ def _normalize_vector(
     vector: FIELD_TYPE,
     epsilon: float = 1e-12,
 ) -> FIELD_TYPE:
-    magnitude = jnp.sqrt(jnp.sum(vector ** 2, axis=0, keepdims=True)) + epsilon
+    # Double where: sqrt never sees 0, so the derivative is 0 (not 0 * inf = NaN) where the
+    # vector vanishes (uniform gas, grad T = 0); the value is bit-identical to sqrt(sum) + eps.
+    sq = jnp.sum(vector ** 2, axis=0, keepdims=True)
+    positive = sq > 0
+    magnitude = jnp.where(positive, jnp.sqrt(jnp.where(positive, sq, 1.0)), 0.0) + epsilon
     return vector / magnitude
 
 """

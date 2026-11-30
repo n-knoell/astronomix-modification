@@ -73,9 +73,11 @@ def surface_area_weights(pressure, density, sigma=2.0):
     if pressure.ndim == 1:
         return jnp.ones_like(pressure)
     grads = _smoothed_temperature_gradient(pressure, density, sigma)
-    norm_2 = jnp.sqrt(jnp.sum(grads**2, axis=0))
     norm_inf = jnp.max(jnp.abs(grads), axis=0)
     tiny = jnp.finfo(grads.dtype).tiny
+    # double where: no sqrt(0) (its derivative is 0 * inf = NaN, also under the outer where)
+    sq = jnp.sum(grads**2, axis=0)
+    norm_2 = jnp.sqrt(jnp.where(norm_inf > tiny, sq, 1.0))
     return jnp.where(norm_inf > tiny, norm_2 / jnp.maximum(norm_inf, tiny), 1.0)
 
 

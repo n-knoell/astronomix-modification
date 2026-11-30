@@ -47,12 +47,34 @@ def _double_minmod(a, b):
     return jnp.where(a * b > 0, _minmod3((a + b) / 2, 2 * a, 2 * b), 0.0)
 
 
+@jax.custom_jvp
 def _van_leer(a, b):
     """van Leer (1974) limiter: the harmonic mean 2ab / (a + b) of the one-sided
     differences, zero when they differ in sign (the inner where keeps the
-    division finite there, also for the gradient)."""
+    division finite there, also for the gradient).
+
+    Custom JVP (also used by reverse mode): the automatic derivative of the
+    division contains ``(a + b)^-2``, which overflows float32 to inf for
+    ``|a + b| < ~5e-20`` (e.g. the tiny F_cr differences in quiet gas) and turns
+    every tangent NaN (``inf * 0``). The rule below is the same derivative,
+    ``d/da = 2 (b / (a + b))^2`` and ``d/db = 2 (a / (a + b))^2``, with the
+    ratios (in [0, 1] for same-sign ``a``, ``b``) formed first. The value is
+    unchanged."""
     ab = a * b
     return jnp.where(ab > 0, 2 * ab / jnp.where(ab > 0, a + b, 1.0), 0.0)
+
+
+@_van_leer.defjvp
+def _van_leer_jvp(primals, tangents):
+    a, b = primals
+    da, db = tangents
+    ab = a * b
+    s = a + b
+    ok = (ab > 0) & (jnp.abs(s) > jnp.finfo(jnp.result_type(s)).tiny)
+    s = jnp.where(ok, s, 1.0)
+    weight_a = jnp.where(ok, 2 * (b / s) ** 2, 0.0)
+    weight_b = jnp.where(ok, 2 * (a / s) ** 2, 0.0)
+    return _van_leer(a, b), weight_a * da + weight_b * db
 
 
 @jax.jit
