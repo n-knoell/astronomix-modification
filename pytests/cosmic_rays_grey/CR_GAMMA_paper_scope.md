@@ -39,6 +39,11 @@ recommended Paper 1 (methods + gradient verification + a low-dimensional SNR–c
 an adjoint sensitivity map; the δ(x) Gauss–Newton spectrum as a stretch goal behind a cost gate).
 §§1–12 are kept unchanged as the record of the 2026-10-29 scope.
 
+**Update 2026-12-02: §13.8 narrows Paper 1 further.** Low-dimensional recovery, the AD/FD Fisher
+matrices, the frozen-dynamics ablation, the instrument model and hadronic/Coulomb losses move to
+Paper 2. Paper 1 = methods + verification + gradient verification + the adjoint attribution
+example (hydro, and the magnetised obliquity attribution). §13.8 holds where it disagrees with §13.3/§13.4.
+
 **References** are in §11, with the marks used in
 [`SHOWCASE_bar_sgr_scope.md`](SHOWCASE_bar_sgr_scope.md):
 - **[A]**: the claim was read in the abstract;
@@ -710,7 +715,7 @@ that information arrives through the dynamics?*
    - AD vs FD through live DSA on an expanding **and** a stalled shock (D2 and item 16 setups),
      re-measured with the current DSA defaults;
    - the validity window (tangent growth vs SNR age) on the 3D SNR–cloud fiducial, two resolutions.
-3. **Low-dimensional recovery on a magnetised SNR–cloud system** (outline Case A): η, κ,
+3. **~~Low-dimensional recovery on a magnetised SNR–cloud system~~ — moved to Paper 2 on 2026-12-02 (§13.8).** (outline Case A): η, κ,
    n_cloud and the obliquity parameters (θ_crit, width), P ≈ 5–6:
    - MAP + Laplace posterior from a mock map with a simple instrument model;
    - the **AD Fisher matrix beside the FD one** (fp64; fp32 reported);
@@ -927,3 +932,40 @@ project of its own. Fixing (3) needs ≳ 50–100 cells per cloud radius, i.e. a
 - **Item 2 (gradient verification)** gains a concrete, publishable negative result: AD through a
   shock-finder-based DSA is exact for injection parameters and biased at O(1) for parameters that
   move the shocks. That belongs in the paper as the limitation, with the split table above.
+
+### 13.8 Paper 1 / Paper 2 split (2026-12-02)
+
+**Decision (user, 2026-12-02):** move item 3 of §13.3 (low-dimensional recovery with MAP + Laplace
+posterior, AD Fisher beside FD Fisher, the frozen-dynamics ablation) and the code it needed (instrument
+model: PSF, exposure, Poisson likelihood; hadronic + Coulomb losses) to **Paper 2**. The passages were
+removed from the draft (`paper/cr_paper1`: results scaffold, methods scaffold, appendix "Instrument
+responses"); the outlook has a "Paper II" placeholder instead. The limitation "no hadronic/Coulomb
+losses" stays in the conclusions.
+
+**Why:**
+1. The fiducial is unconverged (cloud luminosity grows with N to ≥ 224³; §13.7 gate 3, step 1 of
+   2026-11-24), so no absolute flux or Fisher number is quotable.
+2. AD is biased for parameters that move shocks: n_cloud (§13.7 gate 1) and κ (measured 2026-11-30/12-01:
+   constant offset −0.08…−0.13 in ∂ln O/∂ln κ, set when the blast hits the clumps and the cloud, growing
+   with N; `paper/cr_paper1/ITEM2_GRADIENT_VERIFICATION.md`). Those Fisher entries would need FD anyway.
+3. With P ≈ 5 parameters FD costs ~10 runs, so a low-dimensional recovery does not show what a gradient
+   buys. The many-parameter case (per-cell attribution) is in Paper 1 already.
+4. About a week of new code (instrument model, losses) plus runs.
+
+**Paper 1 now:**
+1. Methods + verification (§13.3 item 1).
+2. Gradient verification (§13.3 item 2) — done and in the draft: G0 step schedule (≤ 0.2 % in 3D),
+   fp32 vs fp64, moving vs stalled shocks (Table `tab:ad_fd`; the old ~20 % does not reproduce; stalled
+   grid-aligned 3D shocks go carbuncle-unstable after ~1 run length), validity window over SNR age
+   (Fig. `fig:validity`).
+3. Adjoint attribution (§13.3 item 4) — done for ζ(x) and κ on the hydro SNR–cloud setup
+   (Sect. `res_attribution`, f14–f16).
+4. **New:** obliquity attribution on a magnetised SNR–cloud setup (the obliquity multiplier g(θ_Bn) of
+   `dsa_obliquity_dependence`, committed e1cb777, enters after the finder's discrete choices like ζ, so
+   its AD derivatives should be exact). Question: does the cloud's emission come from the quasi-parallel
+   or the quasi-perpendicular part of the shell, and how sensitive is it to θ_crit?
+   Scratch: `/export/scratch/nknoell/paper_obliquity/`.
+
+**Paper 2:** recovery + Fisher (AD where valid, FD for κ / n_cloud / anything that moves shocks), the
+frozen-dynamics ablation, instrument model, losses; possibly a smoothed shock finder (motivated by the
+measured failures for density and κ).

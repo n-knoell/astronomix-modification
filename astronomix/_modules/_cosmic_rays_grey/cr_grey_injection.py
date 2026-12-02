@@ -369,8 +369,12 @@ def shock_obliquity(primitive_state, sf_result, registered_variables, normal_smo
             primitive_state[registered_variables.density_index],
             normal_smoothing,
         )
-        norm = jnp.sqrt(jnp.sum(grad**2, axis=0))
-        normal = -grad / jnp.where(norm > 0.0, norm, 1.0)
+        # double where: sqrt never sees 0, so the derivative is finite (not 0 * inf = NaN)
+        # where grad T vanishes (uniform gas); the value is unchanged
+        sq = jnp.sum(grad**2, axis=0)
+        positive = sq > 0.0
+        norm = jnp.where(positive, jnp.sqrt(jnp.where(positive, sq, 1.0)), 1.0)
+        normal = -grad / norm
     b_pre = [
         sample_along_direction(primitive_state[i], walk, sf_result.pre_shock_steps)
         for i in registered_variables.magnetic_index

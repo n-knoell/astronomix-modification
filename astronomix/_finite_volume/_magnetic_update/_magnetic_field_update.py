@@ -51,6 +51,15 @@ from astronomix._fluid_equations._equations import (
 )
 
 
+def _safe_speed(velocity):
+    """``|v|`` over axis 0 with a finite derivative (0) where ``v = 0``: double
+    ``where`` so ``sqrt`` never sees 0 (``jnp.linalg.norm`` differentiates to
+    ``v / |v|`` = NaN there). Same value as ``jnp.linalg.norm(velocity, axis=0)``."""
+    sq = jnp.sum(velocity**2, axis=0)
+    positive = sq > 0
+    return jnp.where(positive, jnp.sqrt(jnp.where(positive, sq, 1.0)), 0.0)
+
+
 @partial(jax.jit, static_argnames=["registered_variables", "config"])
 def magnetic_update(
     magnetic_field, gas_state, grid_spacing, dt, registered_variables, config, params
@@ -225,19 +234,22 @@ def magnetic_update(
         )
 
     # update the gas energy
+    # |v| via _safe_speed, not jnp.linalg.norm: the norm's derivative v / |v| is
+    # 0 / 0 = NaN where the gas is at rest, which poisons every AD tangent / adjoint
+    # of an MHD run (the values are identical).
     gas_energy = total_energy_from_primitives(
         density,
-        jnp.linalg.norm(velocity, axis=0),
+        _safe_speed(velocity),
         gas_state[registered_variables.pressure_index, ...],
         5 / 3,
     )
     gas_energy_updated = (
         gas_energy
-        - 0.5 * density * jnp.linalg.norm(velocity, axis=0) ** 2
-        + 0.5 * density * jnp.linalg.norm(v_n, axis=0) ** 2
+        - 0.5 * density * jnp.sum(velocity**2, axis=0)
+        + 0.5 * density * jnp.sum(v_n**2, axis=0)
     )
     pressure_updated = pressure_from_energy(
-        gas_energy_updated, density, jnp.linalg.norm(v_n, axis=0), 5 / 3
+        gas_energy_updated, density, _safe_speed(v_n), 5 / 3
     )
 
     # update the gas state
