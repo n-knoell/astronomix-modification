@@ -195,7 +195,8 @@ def step4(lines):
     a2.set_xlabel("x [pc]"); a2.set_ylabel("y [pc]"); a2.set_title(r"1-10 GeV, $\alpha=2.3$", fontsize=10)
     fig.colorbar(im, ax=a2, label=r"$I$ [erg cm$^{-2}$ s$^{-1}$ sr$^{-1}$]")
     fig.tight_layout()
-    fig.savefig(PICS_DIR / "item15_sed_and_map.png", dpi=140)
+    # legacy 240^3 / 10 pc state; the current figure is paper/cr_paper1/figure_scripts/fig_snr_cloud_sed.py
+    fig.savefig(PICS_DIR / "item15_sed_and_map_N240_box10_pre20261203.png", dpi=140)
     plt.close(fig)
     return dict(dist=dist, seds=seds)
 

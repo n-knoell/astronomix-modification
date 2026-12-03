@@ -1,0 +1,14 @@
+Item-15 SED and map from the paper fiducial: 256^3, 20 pc box, t = 2 kyr, states of /export/scratch/nknoell/paper_sensitivity/data/*_box20/state_N256.npz (fig_snr_cloud_sed.py)
+
+advective:
+  E_cr = 1.108e+50 erg; L(1-10 GeV) cloud region (r < 1.5 R_cloud) = 2.014e+33 erg/s (sens.py observable 2.015e+33, fwd_N256 2.015e+33)
+  cloud region share of the 1 GeV flux = 0.256
+  whole box, alpha 2.3: E^2F(1 GeV, 1.5 kpc) = 1.585e-11 erg/cm2/s, peak at 0.83 GeV, 50 MeV suppression vs 3-30 GeV slope 0.958; IC 443 peak / ours = 7.5
+  IC on CMB (K_ep 0.01): E^2F(1 GeV) = 1.373e-12; pion/IC at 1 GeV = 11.5
+  1-10 GeV map (projected along z): brightest pixel 0.06 pc from the cloud centre (R_cloud = 1 pc)
+diffusive, \kappa=10^{27}:
+  E_cr = 2.607e+50 erg; L(1-10 GeV) cloud region (r < 1.5 R_cloud) = 2.395e+33 erg/s (sens.py observable 2.395e+33, fwd_N256 2.395e+33)
+  cloud region share of the 1 GeV flux = 0.141
+  whole box, alpha 2.3: E^2F(1 GeV, 1.5 kpc) = 3.424e-11 erg/cm2/s, peak at 0.83 GeV, 50 MeV suppression vs 3-30 GeV slope 0.958; IC 443 peak / ours = 3.5
+  IC on CMB (K_ep 0.01): E^2F(1 GeV) = 3.232e-12; pion/IC at 1 GeV = 10.6
+  1-10 GeV map (projected along z): brightest pixel 0.11 pc from the cloud centre (R_cloud = 1 pc)
