@@ -1,0 +1,17 @@
+N 112 O_cloud  1.302 1.227  inf 1.202  2e4/inf 1.083  order nan
+N 112 O_rest   8.894 8.433  inf 8.279  2e4/inf 1.074  order nan
+N 112 E_cr     1.578e+50 1.496e+50  inf 1.468e+50  2e4/inf 1.075  order nan
+N 160 O_cloud  1.808 1.669 1.604  inf 1.539  2e4/inf 1.175  order 1.11
+N 160 O_rest   11.52 10.72 10.35  inf 9.984  2e4/inf 1.154  order 1.11
+N 160 E_cr     2.053e+50 1.91e+50 1.842e+50  inf 1.775e+50  2e4/inf 1.157  order 1.10
+N 256 O_cloud  2.395 2.175 2.064  inf 1.954  2e4/inf 1.226  order 1.00
+N 256 O_rest   14.57 13.29 12.66  inf 12.03  2e4/inf 1.212  order 1.03
+N 256 E_cr     2.607e+50 2.374e+50 2.259e+50  inf 2.145e+50  2e4/inf 1.215  order 1.02
+v_red 2e+04: max|u|/0.75 > v_red/sqrt3 until t = 52.9 yr
+v_red 4e+04: max|u|/0.75 > v_red/sqrt3 until t = 16.7 yr
+v_red 8e+04: max|u|/0.75 > v_red/sqrt3 until t = 5.6 yr
+N256 adv    E_cr 1.108e+50 E_inj 2.221e+50 W_ad -1.018e+50 (W/E_inj -0.458) resid/E_cr final -0.086 max|resid/E_cr| t>10yr 0.086
+N256 20000.0 E_cr 2.607e+50 E_inj 2.337e+50 W_ad +2.195e+49 (W/E_inj +0.094) resid/E_cr final +0.030 max|resid/E_cr| t>10yr 0.095
+N256 40000.0 E_cr 2.374e+50 E_inj 2.277e+50 W_ad +4.557e+48 (W/E_inj +0.020) resid/E_cr final +0.028 max|resid/E_cr| t>10yr 0.047
+N256 80000.0 E_cr 2.259e+50 E_inj 2.240e+50 W_ad -2.819e+48 (W/E_inj -0.013) resid/E_cr final +0.025 max|resid/E_cr| t>10yr 0.025
+N256 limit: E_cr 2.145e+50 E_inj 2.203e+50 W_ad -1.020e+49  E_cr/adv 1.936 (2e4: 2.353)

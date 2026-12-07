@@ -969,3 +969,35 @@ losses" stays in the conclusions.
 **Paper 2:** recovery + Fisher (AD where valid, FD for κ / n_cloud / anything that moves shocks), the
 frozen-dynamics ablation, instrument model, losses; possibly a smoothed shock finder (motivated by the
 measured failures for density and κ).
+
+### 13.9 Reduced speed of light of the diffusive fiducial: 2e4 → 8e4 km/s (2026-12-07)
+
+**Finding (256³ H200 runs of 2026-12-06, `/export/scratch/nknoell/paper_vred`, figure
+`paper/cr_paper1/figure_scripts/fig_vred.py` → `pics/vred_budget/a8_vred.png`):** at v_red = 2×10⁴ km/s the
+diffusive SNR–cloud luminosities are first order in 1/v_red (measured order 1.00–1.03 at 256³) and too high
+compared with the limit v_red → ∞ (2·X(8e4) − X(4e4)): O_cloud ×1.08 / 1.18 / **1.23** at 112³ / 160³ / 256³
+(O_rest and E_cr ×1.21–1.22 at 256³). The error still grows with N. The forward share O_cloud/(O_cloud+O_rest)
+moves only 0.1412 → 0.1398. The excess is adiabatic work gained at 30–300 yr (+9 % of E_inj at 2e4, −5 % in the
+limit) plus 6 % more injection, right after the blast speed falls below the CR signal speed v_red/√3
+(53 yr at 2e4, 6 yr at 8e4). E_cr(diffusive)/E_cr(advective) = 2.35 at 2e4, 1.94 in the limit.
+Untested at other v_red: the attribution shares (in particular the early < 2 pc share) and ∂ln O/∂ln κ.
+
+**Decision (user, 2026-12-07):** rerun the diffusive fiducial at **v_red = 8×10⁴ km/s** instead of
+keeping 2e4 with caveats. Remaining error at 8e4 ≈ 6 % in luminosity at 256³ (quotable from the 2/4/8e4
+runs); 1.7× the steps at 256³ (2.4–3× at 112–160³); checkpointing memory does not grow with the step count
+(equinox `checkpointed_while_loop`), so NCKPT stays 8 (256³) / 20 (160–224³). Campaign:
+`/export/scratch/nknoell/paper_vred8e4/` (README.md, queue.txt, chain.sh with a 64³ smoke gate against a
+2080 Ti reference), on compgpu12 with at most 2 GPUs. Outputs carry `v8e04` tags; the 2e4 data stay.
+
+| Priority | Status | Runs | Paper items |
+|---|---|---|---|
+| 1 | **queued** (2026-12-07) | `paper_sensitivity/sens.py` diff: fwd (with FDZ, JVP, FDK) + vjp at 112–256³, fwd 64³, κ blob check 48³ | f14, f16, f20 (diffusive), a7, Sect. res_attribution numbers, SED/budget appendix |
+| 2 | **queued** (2026-12-07) | `paper_adbias/diag_bias.py` 112³ (b00, b01, b02, b10, b11, b12, b15), `paper_item2/validity.py` 112³ (+early) and 128³, `paper_g0/g0.py snr` 64³ fp32/fp64 and 112³ | tab:bias, f17 (fig:validity), SNR–cloud rows of tab:ad_fd |
+| 3 | **deferred** (future) | `paper_obliquity/obl.py` aniso (field-aligned diffusion): vjp 96/192/256³ (256³ needed 125 GiB at mem fraction 0.98 → check before launch) + forward/FD ladder 96–256³ | f18, f19, f20c/d (diffusive), Sect. res_obliquity diffusive numbers |
+
+Until priority 3 is run, Sect. res_obliquity keeps v_red = 2e4 and needs a one-line caveat (its diffusive
+numbers are already called qualitative). Unchanged by v_red: all advective results, transport/DSA tests,
+the box-size check (10/20/30 pc at 64³-equivalent, kept at 2e4). After the runs: switch the figure scripts
+(`fig_sensitivity.py`, `fig_convergence.py`, `fig_snr_cloud_sed.py`, `fig_validity.py`, `summary_bias.py`)
+to the v8e04 data, update all numbers in Sect. res_attribution and Appendices (2.4× → value at 8e4, budget
+at 256³ from `paper_vred/data/diff_v8e04_N256.npz`), and add the v_red residual (≈ 6 %, a8_vred) to the text.
