@@ -466,7 +466,7 @@ def _source_term_aware_time_step(
         # the 3D wind: its source of the stages over dt
         conserved_state = conserved_state_from_primitive(primitive_state, params.gamma, config, registered_variables)
         conserved_state = conserved_state + _wind_ei3D_source(
-            params.wind_params,
+            params,
             conserved_state,
             dt,
             config,

@@ -48,7 +48,7 @@ def restart_from_latest_checkpoint(
         :func:`~astronomix.time_stepping.time_integration.time_integration`,
         ``params`` has ``t_start`` set to the checkpoint time, and
         ``restart_state`` is the :class:`LoopState` carrying the state of the
-        turbulence driving to pass via ``restart_state=``.
+        turbulence driving and the N-body state to pass via ``restart_state=``.
 
     Example::
 
@@ -63,7 +63,11 @@ def restart_from_latest_checkpoint(
     checkpoint = load_loop_checkpoint(directory, step, sharding=sharding)
 
     params = params._replace(t_start=checkpoint.time)
-    restart_state = LoopState(primitive_state=checkpoint.primitive_state, driving_state=checkpoint.driving_state)
+    restart_state = LoopState(
+        primitive_state=checkpoint.primitive_state,
+        driving_state=checkpoint.driving_state,
+        nbody_state=checkpoint.nbody_state,
+    )
     return checkpoint.primitive_state, params, restart_state
 
 

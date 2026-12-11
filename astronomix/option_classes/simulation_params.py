@@ -15,6 +15,7 @@ import jax.numpy as jnp
 
 # astronomix containers
 from astronomix._modules._cooling.cooling_options import CoolingParams
+from astronomix._modules._nbody._nbody_options import NBodyParams
 from astronomix._modules._stellar_wind.stellar_wind_options import WindParams
 from astronomix._modules._turbulence_driving._turbulence_driving_options import TurbulenceDrivingParams
 
@@ -136,6 +137,9 @@ class SimulationParams(NamedTuple):
 
     #: The parameters of the stellar wind module.
     wind_params: WindParams = WindParams()
+
+    #: The parameters of the N-body point-mass gravity solver.
+    nbody_params: NBodyParams = NBodyParams()
 
     #: The parameters of the cooling module.
     cooling_params: CoolingParams = CoolingParams()

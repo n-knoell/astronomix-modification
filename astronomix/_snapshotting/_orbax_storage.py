@@ -5,8 +5,9 @@ Used by the ``snapshot_storage_mode == TO_DISK`` path of the time integration
 the restart helper in :mod:`astronomix.setup_helpers`.
 
 Each on-disk checkpoint stores the loop carry threaded through the integrator
-— the (unpadded) primitive state and the state of the turbulence driving (when
-active) — plus the current simulation time and iteration count. This mirrors
+— the (unpadded) primitive state, the state of the turbulence driving (when
+active) and the N-body state (when active) — plus the current simulation time
+and iteration count. This mirrors
 :class:`~astronomix.time_stepping.time_integration.LoopState`, so a checkpoint
 is everything needed to resume a run bit-reproducibly.
 
@@ -76,6 +77,8 @@ class LoopCheckpoint(NamedTuple):
     primitive_state: Any
     #: The ``TurbulenceDrivingState``, or ``None`` if the run was not driven.
     driving_state: Any
+    #: The N-body phase-space state, or ``None`` if it was not stored.
+    nbody_state: Any
     #: Cumulative number of integration steps taken up to this checkpoint.
     num_iterations: int
     #: The step index of this checkpoint.
@@ -89,11 +92,12 @@ class _LoopCheckpointWriter:
         self._checkpointer = checkpointer
         self._directory = Path(directory).resolve()
 
-    def save(self, step, *, time, primitive_state, driving_state, num_iterations):
+    def save(self, step, *, time, primitive_state, driving_state, nbody_state, num_iterations):
         """Serialise one loop carry into the ``<root>/<step>`` sub-directory.
 
-        The driving state is only written when present, so its absence is
-        unambiguous on load; its typed key is stored as raw key data.
+        The driving state and the N-body state are only written when present,
+        so their absence is unambiguous on load; the typed key of the driving
+        state is stored as raw key data.
         """
         tree = {
             "time": time,
@@ -102,6 +106,8 @@ class _LoopCheckpointWriter:
         }
         if driving_state is not None:
             tree["turbulence_driving"] = driving_state._replace(key=jax.random.key_data(driving_state.key))._asdict()
+        if nbody_state is not None:
+            tree["nbody_state"] = nbody_state
         # Synchronous save; ``force`` overwrites a partially written step dir.
         self._checkpointer.save(self._directory / str(step), tree, force=True)
 
@@ -131,6 +137,7 @@ def save_loop_checkpoint(
     primitive_state,
     driving_state,
     num_iterations,
+    nbody_state=None,
 ) -> None:
     """Write one loop checkpoint at ``step`` through an open ``writer``.
 
@@ -142,6 +149,7 @@ def save_loop_checkpoint(
         time=time,
         primitive_state=primitive_state,
         driving_state=driving_state,
+        nbody_state=nbody_state,
         num_iterations=num_iterations,
     )
 
@@ -247,6 +255,7 @@ def load_loop_checkpoint(
         time=tree["time"],
         primitive_state=tree["primitive_state"],
         driving_state=driving_state,
+        nbody_state=tree.get("nbody_state", None),
         num_iterations=tree["num_iterations"],
         step=step,
     )

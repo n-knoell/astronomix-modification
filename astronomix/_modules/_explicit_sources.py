@@ -151,10 +151,10 @@ def explicit_sources(
         # cooling leaves alone receives exactly nothing.
         reference_conserved_state = _conserved_from_primitive(primitive_state, gamma, config, registered_variables)
 
-    # Stellar wind: mass and thermal energy injected around the centre of the box.
+    # Stellar wind: mass and thermal energy injected around the wind sources (default: the centre of the box).
     if wind_source_active(config):
         source_term += _wind_ei3D_source(
-            params.wind_params,
+            params,
             conserved_state,
             dt,
             config,

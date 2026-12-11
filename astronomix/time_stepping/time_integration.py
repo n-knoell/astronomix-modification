@@ -72,6 +72,7 @@ from astronomix._finite_difference._timestep import (
     _cfl_time_step_fd_hydro,
 )
 from astronomix._fluid_equations._passive_scalars import _fill_scalar_ghost_cells
+from astronomix._modules._nbody._nbody import _advance_nbody_state
 from astronomix._modules._per_step_updates import (
     _apply_density_floor,
     per_step_updates,
@@ -127,9 +128,15 @@ class LoopState(NamedTuple):
         driving_state: The ``TurbulenceDrivingState`` of the turbulence driving
             (mode amplitudes, pattern number, key; a few kilobytes), or
             ``None`` without driving.
+        nbody_state: The N-body phase-space state, [t, x, y, z, vx, vy, vz]
+            per body flattened to shape (n_bodies * 7,), advanced by
+            ``_advance_nbody_state`` with the hydro update each step, or
+            ``None`` when the N-body solver (config.nbody_config.nbody) is
+            inactive.
     """
     primitive_state: Any
     driving_state: Any = None
+    nbody_state: Any = None
 
 
 def _compiler_options(config: SimulationConfig, primitive_state, params: SimulationParams) -> Union[dict, NoneType]:
@@ -289,7 +296,7 @@ def time_integration(
         sharding: The sharding to use for the padded helper data. If None,
                   no sharding is applied.
         restart_state: An optional :class:`LoopState` providing the state of
-            the turbulence driving to resume from (typically obtained from
+            the turbulence driving and the N-body state to resume from (typically obtained from
             ``astronomix.setup_helpers.restart_from_latest_checkpoint``).
             Its ``primitive_state`` slot is ignored; pass the restored state as
             the ``primitive_state`` argument. Mainly used together with
@@ -720,6 +727,31 @@ def _warn_if_clock_stalled(final_time, end_time):
         )
 
 
+def _initial_nbody_state(config, params):
+    """The N-body phase-space state of a fresh run
+    (``params.nbody_params.nbody_state``), or ``None`` when the N-body solver
+    is inactive."""
+    if config.nbody_config.nbody:
+        return params.nbody_params.nbody_state
+    return None
+
+
+def _params_at(params, config, time, nbody_state):
+    """The parameters the modules see at ``time``: the current N-body state
+    (read by the self-gravity deposit and the wind source positions) and the
+    current time (read by the tabulated wind tracks, which have no other
+    access to the absolute time inside the stages)."""
+    if config.nbody_config.nbody:
+        params = params._replace(
+            nbody_params=params.nbody_params._replace(nbody_state=nbody_state)
+        )
+    if config.wind_config.stellar_wind:
+        params = params._replace(
+            wind_params=params.wind_params._replace(current_time=time)
+        )
+    return params
+
+
 def _initial_driving_state(config, dtype):
     """The state of the turbulence driving before the first step of a fresh
     run (seeded from ``turbulence_driving_config.random_seed``), or ``None``
@@ -798,7 +830,13 @@ def _integrate_core(
         """
         primitive_state = state.primitive_state
         driving_state = state.driving_state
+        nbody_state = state.nbody_state
         driving = config.turbulence_driving_config.turbulence_driving
+
+        # The parameters at the start of the step, for the time step estimate.
+        # The per-step modules and the evolve see those at the end of the step
+        # (see ``advance``).
+        step_start_params = _params_at(params, config, time, nbody_state)
 
         # determine the time step size (a constant of the derivative unless config.differentiate_time_step)
         hold = (lambda value: value) if config.differentiate_time_step else jax.lax.stop_gradient
@@ -809,7 +847,7 @@ def _integrate_core(
                         _source_term_aware_time_step(
                             primitive_state,
                             config,
-                            params,
+                            step_start_params,
                             helper_data_pad,
                             registered_variables,
                             time,
@@ -820,7 +858,7 @@ def _integrate_core(
                         _cfl_time_step(
                             primitive_state,
                             config,
-                            params,
+                            step_start_params,
                             registered_variables,
                         )
                     )
@@ -833,7 +871,7 @@ def _integrate_core(
                             params.dt_max,
                             params.gamma,
                             config,
-                            params,
+                            step_start_params,
                             registered_variables,
                             params.C_cfl,
                         )
@@ -846,7 +884,7 @@ def _integrate_core(
                             params.dt_max,
                             params.gamma,
                             config,
-                            params,
+                            step_start_params,
                             registered_variables,
                             params.C_cfl,
                         )
@@ -895,6 +933,18 @@ def _integrate_core(
             """The per-step modules, the pattern of the driving at the end of
             the step and the evolve over ``step_size``, from the state and the
             driving state at the start of the step."""
+            # N-body: advance the point masses over the same step as the gas.
+            # The coupling is one-directional: the N-body update only depends
+            # on the masses of the other bodies, never on the gas, while the
+            # gas feels the advanced bodies (self-gravity deposit, wind
+            # positions) through ``step_params``.
+            new_nbody_state = None
+            if config.nbody_config.nbody:
+                new_nbody_state = _advance_nbody_state(
+                    nbody_state, params.nbody_params.masses, step_size, config,
+                )
+            step_params = _params_at(params, config, time + step_size, new_nbody_state)
+
             new_driving_state = None
             if driving:
                 new_driving_state = advance_turbulence_driving(
@@ -908,7 +958,7 @@ def _integrate_core(
                 primitive_state,
                 step_size,
                 config,
-                params,
+                step_params,
                 helper_data_pad,
                 registered_variables,
                 time + step_size,
@@ -919,7 +969,7 @@ def _integrate_core(
                     step_size,
                     params.gamma,
                     config,
-                    params,
+                    step_params,
                     helper_data_pad,
                     registered_variables,
                     step_index,
@@ -931,12 +981,12 @@ def _integrate_core(
                     step_size,
                     params.gamma,
                     config,
-                    params,
+                    step_params,
                     helper_data_pad,
                     registered_variables,
                     new_driving_state,
                 )
-            return new_driving_state, new_state
+            return new_driving_state, new_nbody_state, new_state
 
         if config.positivity_config.step_retry:
             # Repeat a step that left a non-finite value or a non-positive
@@ -954,22 +1004,36 @@ def _integrate_core(
                 return admissible_state
 
             def retry_pending(carry):
-                attempt, _, _, _, accepted = carry
+                attempt, _, _, _, _, accepted = carry
                 return jnp.logical_not(accepted) & (attempt <= MAXIMUM_STEP_RETRIES)
 
             def attempt_step(carry):
-                attempt, step_size, _, _, _ = carry
+                attempt, step_size, _, _, _, _ = carry
                 step_size = jnp.where(attempt == 0, step_size, 0.5 * step_size)
-                new_driving_state, new_state = advance(step_size)
-                return attempt + 1, step_size, new_driving_state, new_state, admissible(new_state)
+                new_driving_state, new_nbody_state, new_state = advance(step_size)
+                return (
+                    attempt + 1,
+                    step_size,
+                    new_driving_state,
+                    new_nbody_state,
+                    new_state,
+                    admissible(new_state),
+                )
 
-            _, dt, driving_state, primitive_state, _ = jax.lax.while_loop(
+            _, dt, driving_state, nbody_state, primitive_state, _ = jax.lax.while_loop(
                 retry_pending,
                 attempt_step,
-                (jnp.asarray(0), dt, driving_state, primitive_state, jnp.asarray(False)),
+                (
+                    jnp.asarray(0),
+                    dt,
+                    driving_state,
+                    nbody_state,
+                    primitive_state,
+                    jnp.asarray(False),
+                ),
             )
         else:
-            driving_state, primitive_state = advance(dt)
+            driving_state, nbody_state, primitive_state = advance(dt)
 
         # AthenaPK floors the density in every stage's conversion to
         # primitives, so its time step and output see the floored state; the
@@ -984,7 +1048,7 @@ def _integrate_core(
                 params.maximum_alfven_speed,
             )
 
-        return dt, LoopState(primitive_state, driving_state)
+        return dt, LoopState(primitive_state, driving_state, nbody_state)
 
     def _record_snapshot(time, state, store, idx):
         """Record snapshot ``idx`` (the requested diagnostics)."""
@@ -1151,7 +1215,9 @@ def _time_integration(
 
     if initial_loop_state is None:
         initial_loop_state = LoopState(
-            primitive_state, _initial_driving_state(config, primitive_state.dtype)
+            primitive_state,
+            _initial_driving_state(config, primitive_state.dtype),
+            _initial_nbody_state(config, params),
         )
 
     _, loop_state, snapshot_store, num_iterations = _integrate_core(
@@ -1201,6 +1267,7 @@ def _run_segment(
     registered_variables: RegisteredVariables,
     helper_data_pad: Union[HelperData, NoneType],
     initial_driving_state,
+    initial_nbody_state,
 ):
     """Integrate one segment for the disk-checkpointing (TO_DISK) driver.
 
@@ -1212,14 +1279,15 @@ def _run_segment(
     left uninterrupted. ``config`` always has snapshots disabled here (each
     segment end is itself a checkpoint), so no snapshot buffers are allocated.
 
-    Returns ``(t_final, primitive_state_unpadded, driving_state, num_iterations)``.
+    Returns ``(t_final, primitive_state_unpadded, driving_state, nbody_state,
+    num_iterations)``.
     """
     primitive_state = _seed_internal_energy(primitive_state, params, registered_variables)
     original_shape = primitive_state.shape
     primitive_state = _prepare_padded_state(
         primitive_state, config, params, registered_variables
     )
-    initial_loop_state = LoopState(primitive_state, initial_driving_state)
+    initial_loop_state = LoopState(primitive_state, initial_driving_state, initial_nbody_state)
     t_final, loop_state, _, num_iterations = _integrate_core(
         config,
         params,
@@ -1232,7 +1300,13 @@ def _run_segment(
     primitive_state = loop_state.primitive_state
     if config.boundary_handling != PERIODIC_ROLL:
         primitive_state = _unpad(primitive_state, config)
-    return t_final, primitive_state, loop_state.driving_state, num_iterations
+    return (
+        t_final,
+        primitive_state,
+        loop_state.driving_state,
+        loop_state.nbody_state,
+        num_iterations,
+    )
 
 
 def _time_integration_to_disk(
@@ -1273,8 +1347,10 @@ def _time_integration_to_disk(
     # turbulence driving. On a restart the latter comes from the checkpoint.
     if restart_state is not None:
         driving_state = restart_state.driving_state
+        nbody_state = restart_state.nbody_state
     else:
         driving_state = _initial_driving_state(config, jnp.result_type(primitive_state))
+        nbody_state = _initial_nbody_state(config, params)
 
     # Segment config: snapshots stay off (each segment end *is* a checkpoint)
     # and ON_DEVICE so the segment runner does not recurse into this driver.
@@ -1340,13 +1416,20 @@ def _time_integration_to_disk(
                 pallas_spec,
                 config.backend_config.halo_exchange,
             ):
-                t_final, primitive_state, driving_state, num_iterations = run_segment_jit(
+                (
+                    t_final,
+                    primitive_state,
+                    driving_state,
+                    nbody_state,
+                    num_iterations,
+                ) = run_segment_jit(
                     primitive_state,
                     segment_config,
                     segment_params,
                     registered_variables,
                     helper_data_pad,
                     driving_state,
+                    nbody_state,
                 )
 
             cumulative_iterations = cumulative_iterations + num_iterations
@@ -1358,11 +1441,15 @@ def _time_integration_to_disk(
             # is a no-op data-movement-wise when already so placed).
             store_state = primitive_state
             store_driving_state = driving_state
+            store_nbody_state = nbody_state
             if sharding is not None:
                 store_state = jax.device_put(primitive_state, sharding)
-                # The driving state (modes, not grid) stays replicated.
+                # The driving state (modes, not grid) and the N-body state
+                # (a few bodies) stay replicated.
                 if driving_state is not None:
                     store_driving_state = jax.device_put(driving_state, replicated)
+                if nbody_state is not None:
+                    store_nbody_state = jax.device_put(nbody_state, replicated)
 
             save_loop_checkpoint(
                 checkpointer,
@@ -1370,6 +1457,7 @@ def _time_integration_to_disk(
                 time=t_final,
                 primitive_state=store_state,
                 driving_state=store_driving_state,
+                nbody_state=store_nbody_state,
                 num_iterations=cumulative_iterations,
             )
 
